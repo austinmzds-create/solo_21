@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { type FormInstance, type FormRules } from 'element-plus'
-import { User, Lock } from '@element-plus/icons-vue'
+import { User, Lock, Tools } from '@element-plus/icons-vue'
 import { validateLogin } from '../utils/auth'
-import { mockUsers, type MockUser } from '../mock/accounts'
+import { mockUsers } from '../mock/accounts'
 
+const router = useRouter()
 const REMEMBERED_USERNAME_KEY = 'yunwan_parking_remembered_username'
+const AUTH_TOKEN_KEY = 'yunwan_parking_token'
 
 const loginFormRef = ref<FormInstance>()
 const loading = ref(false)
-const loggedInUser = ref<MockUser | null>(null)
 const errorMessage = ref('')
 const rememberMe = ref(false)
 
@@ -28,6 +30,10 @@ onMounted(() => {
   if (rememberedUsername) {
     loginForm.username = rememberedUsername
     rememberMe.value = true
+  }
+  const token = localStorage.getItem(AUTH_TOKEN_KEY)
+  if (token) {
+    router.push('/dashboard')
   }
 })
 
@@ -53,31 +59,26 @@ const handleLogin = async () => {
         } else {
           localStorage.removeItem(REMEMBERED_USERNAME_KEY)
         }
-        loggedInUser.value = result.user
+        localStorage.setItem(AUTH_TOKEN_KEY, `token_${Date.now()}`)
+        localStorage.setItem('userInfo', JSON.stringify(result.user))
+        router.push('/dashboard')
       } else {
-        loggedInUser.value = null
         errorMessage.value = result.message
       }
       loading.value = false
     }, 500)
   })
 }
-
-const handleLogout = () => {
-  loggedInUser.value = null
-  errorMessage.value = ''
-  loginForm.password = ''
-  if (!rememberMe.value) {
-    loginForm.username = ''
-  }
-}
 </script>
 
 <template>
   <div class="login-container">
-    <div v-if="!loggedInUser" class="login-card">
-      <h1 class="system-title">云湾智慧停车场运营系统</h1>
-      <h2 class="system-subtitle">Yunwan Parking Operations</h2>
+    <div class="login-card">
+      <div class="logo-section">
+        <el-icon :size="48" class="logo-icon"><Tools /></el-icon>
+        <h1 class="system-title">云湾智慧停车场</h1>
+        <h2 class="system-subtitle">智慧停车运营管理平台</h2>
+      </div>
 
       <el-alert
         v-if="errorMessage"
@@ -139,35 +140,13 @@ const handleLogout = () => {
         <el-alert
           v-for="user in mockUsers"
           :key="user.role"
-          :title="`${user.roleLabel}：${user.username} / ${user.password}（${user.name}）`"
+          :title="`${user.roleLabel}：${user.username} / ${user.password}`"
           type="info"
           :closable="false"
           show-icon
           class="account-item"
         />
       </div>
-    </div>
-
-    <div v-else class="success-card">
-      <el-result icon="success" title="登录成功">
-        <template #sub-title>
-          <div class="user-info">
-            <p>
-              <span class="label">姓名：</span>
-              <span class="value">{{ loggedInUser.name }}</span>
-            </p>
-            <p>
-              <span class="label">角色：</span>
-              <el-tag :type="loggedInUser.role === 'admin' ? 'danger' : loggedInUser.role === 'operator' ? 'warning' : 'success'">
-                {{ loggedInUser.roleLabel }}
-              </el-tag>
-            </p>
-          </div>
-        </template>
-        <template #extra>
-          <el-button type="primary" @click="handleLogout">退出登录</el-button>
-        </template>
-      </el-result>
     </div>
   </div>
 </template>
@@ -179,6 +158,30 @@ const handleLogout = () => {
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.login-container::before {
+  content: '';
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  top: -100px;
+  right: -100px;
+}
+
+.login-container::after {
+  content: '';
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  bottom: -50px;
+  left: -50px;
 }
 
 .login-card {
@@ -187,27 +190,31 @@ const handleLogout = () => {
   background: #fff;
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  position: relative;
+  z-index: 1;
 }
 
-.success-card {
-  width: 480px;
-  padding: 20px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+.logo-section {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.logo-icon {
+  color: #667eea;
+  margin-bottom: 12px;
 }
 
 .system-title {
   text-align: center;
   margin: 0 0 8px;
-  font-size: 28px;
-  font-weight: 600;
+  font-size: 26px;
+  font-weight: 700;
   color: #303133;
 }
 
 .system-subtitle {
   text-align: center;
-  margin: 0 0 24px;
+  margin: 0;
   font-size: 14px;
   font-weight: 400;
   color: #909399;
@@ -227,6 +234,12 @@ const handleLogout = () => {
   height: 44px;
   font-size: 16px;
   letter-spacing: 8px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+}
+
+.login-btn:hover {
+  opacity: 0.9;
 }
 
 .test-accounts {
@@ -237,27 +250,5 @@ const handleLogout = () => {
 
 .account-item :deep(.el-alert__content) {
   width: 100%;
-}
-
-.user-info {
-  text-align: left;
-  padding: 16px 24px;
-  background: #f5f7fa;
-  border-radius: 8px;
-}
-
-.user-info p {
-  margin: 8px 0;
-  font-size: 15px;
-}
-
-.user-info .label {
-  color: #606266;
-  font-weight: 500;
-}
-
-.user-info .value {
-  color: #303133;
-  font-weight: 600;
 }
 </style>
